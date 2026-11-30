@@ -1,7 +1,14 @@
 import { prisma } from "../config/db.js";
+
+// GET ALL CATEGORIES
 const getAllCategories = async (req, res) => {
   try {
+    const userId = req.user.id;
+
     const categories = await prisma.category.findMany({
+      where: {
+        userId,
+      },
       include: {
         tasks: true,
       },
@@ -10,51 +17,81 @@ const getAllCategories = async (req, res) => {
       },
     });
 
-    res.status(200).json({
-      succes: true,
+    return res.status(200).json({
+      success: true,
       count: categories.length,
       data: categories,
     });
   } catch (err) {
     console.error("Get all categories error:", err);
-    res.status(500).json({
-      succes: false,
-      message: "Failed to retrive categories",
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve categories",
     });
   }
 };
 
+// CREATE CATEGORY
 const createCategory = async (req, res) => {
   try {
+    const userId = req.user.id;
     const { name, description } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Category name is required",
+      });
+    }
 
     const category = await prisma.category.create({
       data: {
-        name,
+        name: name.trim(),
         description,
+        userId,
       },
     });
-    res.status(201).json({
-      succes: true,
+
+    return res.status(201).json({
+      success: true,
       message: "Category created successfully",
       data: category,
     });
   } catch (err) {
     console.error("Create category error:", err);
 
-    res.status(500).json({
-      succes: false,
-      message: "Failed to create a category",
+    if (err.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "Category name already exists",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create category",
     });
   }
 };
 
+// GET CATEGORY BY ID
 const getCategoryById = async (req, res) => {
   try {
-    const { id } = req.params;
-    const category = await prisma.category.findUnique({
+    const userId = req.user.id;
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    const category = await prisma.category.findFirst({
       where: {
-        id: Number(id),
+        id,
+        userId,
       },
       include: {
         tasks: true,
@@ -67,6 +104,7 @@ const getCategoryById = async (req, res) => {
         message: "Category not found",
       });
     }
+
     return res.status(200).json({
       success: true,
       message: "Category retrieved successfully",
@@ -74,25 +112,56 @@ const getCategoryById = async (req, res) => {
     });
   } catch (err) {
     console.error("Get category by id error:", err);
-    res.status(500).json({
+
+    return res.status(500).json({
       success: false,
-      message: "Failed to get category by id",
+      message: "Failed to retrieve category",
     });
   }
 };
 
+// UPDATE CATEGORY
 const updateCategory = async (req, res) => {
   try {
-    const { id } = req.params;
+    const userId = req.user.id;
+    const id = Number(req.params.id);
     const { name, description } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    if (name !== undefined && !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Category name cannot be empty",
+      });
+    }
+
+    const existingCategory = await prisma.category.findFirst({
+      where: {
+        id,
+        userId,
+      },
+    });
+
+    if (!existingCategory) {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found",
+      });
+    }
 
     const category = await prisma.category.update({
       where: {
-        id: Number(id),
+        id,
       },
       data: {
-        name,
-        description,
+        ...(name !== undefined && { name: name.trim() }),
+        ...(description !== undefined && { description }),
       },
       include: {
         tasks: true,
@@ -107,10 +176,10 @@ const updateCategory = async (req, res) => {
   } catch (err) {
     console.error("Update category error:", err);
 
-    if (err.code === "P2025") {
-      return res.status(404).json({
+    if (err.code === "P2002") {
+      return res.status(409).json({
         success: false,
-        message: "Category not found",
+        message: "Category name already exists",
       });
     }
 
@@ -121,30 +190,39 @@ const updateCategory = async (req, res) => {
   }
 };
 
+// DELETE CATEGORY
 const deleteCategory = async (req, res) => {
   try {
-    const { id } = req.params;
+    const userId = req.user.id;
+    const id = Number(req.params.id);
 
-    const category = await prisma.category.delete({
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    const result = await prisma.category.deleteMany({
       where: {
-        id: Number(id),
+        id,
+        userId,
       },
     });
 
-    return res.status(200).json({
-      success: true,
-      message: "Category deleted successfully",
-      data: category,
-    });
-  } catch (err) {
-    console.error("Delete category error:", err);
-
-    if (err.code === "P2025") {
+    if (result.count === 0) {
       return res.status(404).json({
         success: false,
         message: "Category not found",
       });
     }
+
+    return res.status(200).json({
+      success: true,
+      message: "Category deleted successfully",
+    });
+  } catch (err) {
+    console.error("Delete category error:", err);
 
     return res.status(500).json({
       success: false,

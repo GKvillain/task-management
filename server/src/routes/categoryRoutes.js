@@ -1,13 +1,17 @@
 import express from "express";
+import authenticate from "../middleware/authMiddleware.js";
+
 import {
-  createCategory,
-  deleteCategory,
   getAllCategories,
+  createCategory,
   getCategoryById,
   updateCategory,
+  deleteCategory,
 } from "../controllers/categoryController.js";
 
 const router = express.Router();
+
+router.use(authenticate);
 
 router.get("/", getAllCategories);
 router.post("/", createCategory);

@@ -1,8 +1,8 @@
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-  importFileExtension    = "ts"
+  provider             = "prisma-client"
+  output               = "../src/generated/prisma"
+  importFileExtension  = "ts"
 }
 
 datasource db {
@@ -21,46 +21,87 @@ enum TaskPriority {
   HIGH
 }
 
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  categories   Category[]
+  tasks        Task[]
+
+  @@map("users")
+}
+
+
 model Category {
   id          Int      @id @default(autoincrement())
-  name        String   @unique
+  name        String
   description String?
+
+  userId      Int      @map("user_id")
+
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tasks       Task[]
 
+  // Category names must be unique per user
+  @@unique([userId, name])
+
+  @@index([userId])
   @@map("categories")
 }
 
-model Task {
-  id          Int          @id @default(autoincrement())
-  title       String
-  description String?
-  status      TaskStatus   @default(PENDING)
-  priority    TaskPriority @default(MEDIUM)
-  dueDate     DateTime?    @map("due_date")
-  categoryId  Int?         @map("category_id")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
 
-  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+model Task {
+  id           Int          @id @default(autoincrement())
+  title        String
+  description  String?
+
+  status       TaskStatus   @default(PENDING)
+  priority     TaskPriority @default(MEDIUM)
+
+  dueDate      DateTime?    @map("due_date")
+
+  userId       Int          @map("user_id")
+  categoryId   Int?         @map("category_id")
+
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
   activityLogs ActivityLog[]
 
+  @@index([userId])
   @@index([categoryId])
   @@index([status])
+  @@index([userId, status])
+  @@index([userId, dueDate])
+
   @@map("tasks")
 }
+
 
 model ActivityLog {
   id        Int      @id @default(autoincrement())
   taskId    Int      @map("task_id")
+
   action    String
   details   String?
+
   createdAt DateTime @default(now()) @map("created_at")
 
   task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId])
+  @@index([taskId, createdAt])
+
   @@map("activity_logs")
 }
