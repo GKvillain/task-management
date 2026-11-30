@@ -1,4 +1,5 @@
 import "dotenv/config";
+import bcrypt from "bcryptjs";
 
 import {
   PrismaClient,
@@ -27,7 +28,30 @@ type TaskSeed = {
 async function main() {
   console.log("Starting database seeding...");
 
-  // 1. Seed Categories
+  // 1. Create or find development user
+  const seedPassword = process.env.SEED_USER_PASSWORD;
+
+  if (!seedPassword) {
+    throw new Error("SEED_USER_PASSWORD is missing from .env");
+  }
+
+  const passwordHash = await bcrypt.hash(seedPassword, 12);
+
+  const user = await prisma.user.upsert({
+    where: {
+      email: "test@example.com",
+    },
+    update: {},
+    create: {
+      name: "Test User",
+      email: "test@example.com",
+      passwordHash,
+    },
+  });
+
+  console.log("User created!");
+
+  // 2. Seed Categories
   const categoryData = [
     {
       name: "Work",
@@ -55,15 +79,26 @@ async function main() {
 
   for (const data of categoryData) {
     categories[data.name] = await prisma.category.upsert({
-      where: { name: data.name },
-      update: { description: data.description },
-      create: data,
+      where: {
+        userId_name: {
+          userId: user.id,
+          name: data.name,
+        },
+      },
+      update: {
+        description: data.description,
+      },
+      create: {
+        name: data.name,
+        description: data.description,
+        userId: user.id,
+      },
     });
   }
 
   console.log("Categories created!");
 
-  // 2. Seed Tasks
+  // 3. Seed Tasks
   const taskData: TaskSeed[] = [
     {
       title: "Complete project proposal",
@@ -155,12 +190,17 @@ async function main() {
     }
 
     const existingTask = await prisma.task.findFirst({
-      where: { title: data.title },
+      where: {
+        title: data.title,
+        userId: user.id,
+      },
     });
 
     if (existingTask) {
       await prisma.task.update({
-        where: { id: existingTask.id },
+        where: {
+          id: existingTask.id,
+        },
         data: {
           description: data.description,
           status: data.status,
@@ -180,7 +220,9 @@ async function main() {
         status: data.status,
         priority: data.priority,
         dueDate: data.dueDate,
+        userId: user.id,
         categoryId: category.id,
+
         activityLogs: {
           create: [
             {
@@ -203,6 +245,7 @@ async function main() {
 
   console.log("Tasks and activity logs created!");
   console.log("Database seeding completed!");
+  console.log(`Test account: ${user.email}`);
 }
 
 main()
