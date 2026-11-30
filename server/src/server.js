@@ -1,13 +1,12 @@
-require("dotenv").config({ override: true });
-
-const app = require("./app");
-const pool = require("./config/db");
+import "dotenv/config";
+import app from "./app.js";
+import { prisma } from "./config/db.js";
 
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
   try {
-    await pool.query("SELECT NOW()");
+    await prisma.$connect();
 
     console.log("PostgreSQL connected successfully");
 
@@ -15,7 +14,7 @@ async function startServer() {
       console.log(`TaskFlow API running on port ${PORT}`);
     });
   } catch (error) {
-    console.error("Database connection failed:", error.message);
+    console.error("Database connection failed:", error);
     process.exit(1);
   }
 }

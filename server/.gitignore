@@ -1,0 +1,52 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Private keys and certificates
+*.pem
+*.key
+*.crt
+
+# Database files
+*.sqlite
+*.db
+/src/generated/prisma
+
+
+# Prisma AI Agent files
+.agents/
+.claude/
+.windsurf/
+
+# Environment variables
+.env
+.env.*
+
+# Dependencies
+node_modules/
+
+# Generated files
+src/generated/
+
+# Logs
+*.log

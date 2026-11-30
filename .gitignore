@@ -30,3 +30,100 @@ Thumbs.db
 # Database files
 *.sqlite
 *.db
+
+# Prisma
+server/src/generated/
+
+
+# ===================================
+# AI CODING AGENTS
+# ===================================
+
+# Claude Code - Local settings
+.claude/settings.local.json
+.claude/*.local.md
+
+# Claude Code - Local data and cache
+.claude/projects/
+.claude/cache/
+.claude/todos/
+.claude/debug/
+.claude/file-history/
+.claude/shell-snapshots/
+
+# Cursor - Sensitive local configuration
+.cursor/mcp.json
+
+# Windsurf - Local secrets (if present)
+.windsurf/*.local.*
+.windsurf/*.local.json
+
+# ===================================
+# IDE & EDITORS
+# ===================================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ===================================
+# ENVIRONMENT VARIABLES
+# ===================================
+
+.env
+.env.*
+!.env.example
+
+# ===================================
+# NODE.JS
+# ===================================
+
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ===================================
+# BUILD FILES
+# ===================================
+
+dist/
+build/
+coverage/
+
+# ===================================
+# PRISMA
+# ===================================
+
+server/src/generated/
+
+# ===================================
+# LOGS
+# ===================================
+
+*.log
+logs/
+
+# ===================================
+# OS FILES
+# ===================================
+
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ===================================
+# PRIVATE KEYS
+# ===================================
+
+*.pem
+*.key
+*.crt
+
+# ===================================
+# DATABASE FILES
+# ===================================
+
+*.sqlite
+*.db

@@ -1,23 +1,14 @@
-const express = require("express");
-const cors = require("cors");
+import express from "express";
+import cors from "cors";
+
+import categoryRoutes from "./routes/categoryRoutes.js";
 
 const app = express();
 
-// Middleware
-app.use(
-  cors({
-    origin: "http://localhost:5173",
-  }),
-);
-
+app.use(cors());
 app.use(express.json());
 
-// Health Check API
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "TaskFlow API is running",
-  });
-});
+// API Routes
+app.use("/api/categories", categoryRoutes);
 
-module.exports = app;
+export default app;
