@@ -39,20 +39,35 @@ const createTask = async (req, res) => {
     const { title, description, status, priority, dueDate, categoryId } =
       req.body;
 
+    if (categoryId !== undefined && categoryId !== null) {
+      const category = await prisma.category.findFirst({
+        where: {
+          id: categoryId,
+          userId,
+        },
+      });
+
+      if (!category) {
+        return res.status(404).json({
+          success: false,
+          message: "Category not found",
+        });
+      }
+    }
+
     const task = await prisma.task.create({
       data: {
         title,
         description,
         status,
         priority,
-        dueDate,
-        categoryId:
-          categoryId !== undefined && categoryId !== null
-            ? Number(categoryId)
-            : null,
+
+        dueDate: dueDate ? new Date(dueDate) : null,
+
+        categoryId: categoryId ?? null,
+
         userId,
 
-        // Create ActivityLog พร้อมกับ Task
         activityLogs: {
           create: {
             action: "CREATED",
@@ -61,12 +76,18 @@ const createTask = async (req, res) => {
         },
       },
 
-      // Include ข้อมูลที่ต้องการส่งกลับ
       include: {
         category: true,
         activityLogs: true,
       },
     });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
 
     return res.status(201).json({
       success: true,
@@ -145,12 +166,21 @@ const updateTask = async (req, res) => {
       ...(dueDate !== undefined && {
         dueDate: dueDate === null ? null : new Date(dueDate),
       }),
+      ...(req.body.categoryId !== undefined && {
+        categoryId: req.body.categoryId,
+      }),
     };
 
     // 3. Detect changed fields
     const changedFields = [];
 
-    for (const field of ["title", "description", "priority", "dueDate"]) {
+    for (const field of [
+      "title",
+      "description",
+      "priority",
+      "dueDate",
+      "categoryId",
+    ]) {
       if (updateData[field] === undefined) continue;
 
       const oldValue = existingTask[field];
