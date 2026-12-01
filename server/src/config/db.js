@@ -1,21 +1,19 @@
 import "dotenv/config";
 
 import { PrismaClient } from "../generated/prisma/client.ts";
-import { PrismaNeon } from "@prisma/adapter-neon";
-import { neonConfig } from "@neondatabase/serverless";
-import ws from "ws";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-// กำหนด WebSocket implementation
-neonConfig.webSocketConstructor = ws;
-
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.DIRECT_URL;
 
 if (!connectionString) {
-  throw new Error("DATABASE_URL is not configured");
+  throw new Error("DIRECT_URL is not configured");
 }
 
-const adapter = new PrismaNeon({
+const adapter = new PrismaPg({
   connectionString,
+  ssl: {
+    rejectUnauthorized: false,
+  },
 });
 
 const prisma = new PrismaClient({

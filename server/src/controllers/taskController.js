@@ -118,8 +118,10 @@ const updateTask = async (req, res) => {
   try {
     const userId = req.user.id;
     const id = Number(req.params.id);
+
     const { title, description, status, priority, dueDate } = req.body;
 
+    // 1. Find existing task and verify ownership
     const existingTask = await prisma.task.findFirst({
       where: {
         id,
@@ -134,21 +136,79 @@ const updateTask = async (req, res) => {
       });
     }
 
-    const task = await prisma.task.update({
-      where: {
-        id,
-      },
-      data: {
-        ...(title !== undefined && { title }),
-        ...(description !== undefined && { description }),
-        ...(status !== undefined && { status }),
-        ...(priority !== undefined && { priority }),
-        ...(dueDate !== undefined && { dueDate }),
-      },
-      include: {
-        category: true,
-        activityLogs: true,
-      },
+    // 2. Prepare update data
+    const updateData = {
+      ...(title !== undefined && { title }),
+      ...(description !== undefined && { description }),
+      ...(status !== undefined && { status }),
+      ...(priority !== undefined && { priority }),
+      ...(dueDate !== undefined && {
+        dueDate: dueDate === null ? null : new Date(dueDate),
+      }),
+    };
+
+    // 3. Detect changed fields
+    const changedFields = [];
+
+    for (const field of ["title", "description", "priority", "dueDate"]) {
+      if (updateData[field] === undefined) continue;
+
+      const oldValue = existingTask[field];
+      const newValue = updateData[field];
+
+      const isDifferent =
+        field === "dueDate"
+          ? oldValue?.getTime() !== newValue?.getTime()
+          : oldValue !== newValue;
+
+      if (isDifferent) {
+        changedFields.push(field);
+      }
+    }
+
+    const statusChanged =
+      status !== undefined && status !== existingTask.status;
+
+    // 4. Update task and create logs in one transaction
+    const task = await prisma.$transaction(async (tx) => {
+      await tx.task.update({
+        where: { id },
+        data: updateData,
+      });
+
+      // Record normal task updates
+      if (changedFields.length > 0) {
+        await tx.activityLog.create({
+          data: {
+            taskId: id,
+            action: "UPDATED",
+            details: `Updated fields: ${changedFields.join(", ")}`,
+          },
+        });
+      }
+
+      // Record status changes separately
+      if (statusChanged) {
+        await tx.activityLog.create({
+          data: {
+            taskId: id,
+            action: "STATUS_CHANGED",
+            details: `Status changed from ${existingTask.status} to ${status}`,
+          },
+        });
+      }
+
+      return tx.task.findUnique({
+        where: { id },
+        include: {
+          category: true,
+          activityLogs: {
+            orderBy: {
+              createdAt: "desc",
+            },
+          },
+        },
+      });
     });
 
     return res.status(200).json({
@@ -158,6 +218,7 @@ const updateTask = async (req, res) => {
     });
   } catch (err) {
     console.error("Update task error:", err);
+
     return res.status(500).json({
       success: false,
       message: "Failed to update task",
@@ -170,19 +231,37 @@ const deleteTask = async (req, res) => {
     const userId = req.user.id;
     const id = Number(req.params.id);
 
-    const result = await prisma.task.deleteMany({
+    // 1. Find task and verify ownership
+    const existingTask = await prisma.task.findFirst({
       where: {
         id,
         userId,
       },
     });
 
-    if (result.count == 0) {
+    if (!existingTask) {
       return res.status(404).json({
         success: false,
         message: "Task not found",
       });
     }
+
+    // 2. Create deletion log and delete task
+    await prisma.$transaction(async (tx) => {
+      await tx.activityLog.create({
+        data: {
+          taskId: id,
+          action: "DELETED",
+          details: `Task "${existingTask.title}" was deleted`,
+        },
+      });
+
+      await tx.task.delete({
+        where: {
+          id,
+        },
+      });
+    });
 
     return res.status(200).json({
       success: true,
@@ -197,4 +276,5 @@ const deleteTask = async (req, res) => {
     });
   }
 };
+
 export { getAllTasks, createTask, getTaskById, updateTask, deleteTask };
