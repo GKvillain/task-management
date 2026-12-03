@@ -1,5 +1,7 @@
 import express from "express";
-import authenticate from "../middlewares/authMiddleware.js";
+
+import authMiddleware from "../middlewares/authMiddleware.js";
+import validate from "../middlewares/validateMiddleware.js";
 
 import {
   getAllCategories,
@@ -9,14 +11,21 @@ import {
   deleteCategory,
 } from "../controllers/categoryController.js";
 
+import {
+  createCategorySchema,
+  updateCategorySchema,
+} from "../schemas/categorySchema.js";
+
 const router = express.Router();
 
-router.use(authenticate);
+// Authentication
+router.use(authMiddleware);
 
+// Category CRUD
 router.get("/", getAllCategories);
-router.post("/", createCategory);
+router.post("/", validate(createCategorySchema), createCategory);
 router.get("/:id", getCategoryById);
-router.put("/:id", updateCategory);
+router.put("/:id", validate(updateCategorySchema), updateCategory);
 router.delete("/:id", deleteCategory);
 
 export default router;
