@@ -4,14 +4,36 @@ import AppError from "../utils/AppError.js";
 const getAllTasks = async (req, res) => {
   const userId = req.user.id;
 
+  const search =
+    typeof req.query.search === "string" ? req.query.search.trim() : "";
+
   const tasks = await prisma.task.findMany({
     where: {
       userId,
+
+      ...(search && {
+        OR: [
+          {
+            title: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+          {
+            description: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+        ],
+      }),
     },
+
     include: {
       category: true,
       activityLogs: true,
     },
+
     orderBy: {
       createdAt: "desc",
     },
@@ -20,6 +42,7 @@ const getAllTasks = async (req, res) => {
   return res.status(200).json({
     success: true,
     count: tasks.length,
+    search: search || null,
     data: tasks,
   });
 };

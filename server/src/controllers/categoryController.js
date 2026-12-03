@@ -4,8 +4,29 @@ import AppError from "../utils/AppError.js";
 const getAllCategories = async (req, res) => {
   const userId = req.user.id;
 
+  const search =
+    typeof req.query.search === "string" ? req.query.search.trim() : "";
+
   const categories = await prisma.category.findMany({
-    where: { userId },
+    where: {
+      userId,
+      ...(search && {
+        OR: [
+          {
+            name: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+          {
+            description: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+        ],
+      }),
+    },
     include: { tasks: true },
     orderBy: { createdAt: "desc" },
   });
