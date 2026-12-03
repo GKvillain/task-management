@@ -19,7 +19,13 @@ export const createTaskSchema = z.object({
 
   dueDate: z.string().datetime({ offset: true }).nullable().optional(),
 
-  categoryId: z.coerce.number().int().positive().nullable().optional(),
+  categoryId: z
+    .union([z.coerce.number().int().positive(), z.null()])
+    .optional(),
 });
 
-export const updateTaskSchema = createTaskSchema.partial();
+export const updateTaskSchema = createTaskSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field is required",
+  });
